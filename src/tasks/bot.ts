@@ -8,6 +8,7 @@ import { env } from "../lib/env";
 import { fetchImage, resizeImage } from "../lib/image";
 import { logger } from "../lib/log";
 import { fetchOGP } from "../lib/ogp";
+import { buildPostText } from "../lib/postText";
 import { fetchRSS } from "../lib/rss";
 import { sleep } from "../lib/util";
 
@@ -49,10 +50,6 @@ import { sleep } from "../lib/util";
         continue;
       }
 
-      const params: { text: string; embed?: AppBskyEmbedExternal.Main } = {
-        text: `${title}\n${item.link}`,
-      };
-
       const embed: AppBskyEmbedExternal.Main = {
         $type: "app.bsky.embed.external",
         external: {
@@ -78,9 +75,8 @@ import { sleep } from "../lib/util";
             logger.warn("Failed to fetch image", err);
           });
       }
-      params.embed = embed;
 
-      await post(agent, params.text, params.embed);
+      await post(agent, buildPostText(title, item.link), embed);
       await saveItem(item.link);
 
       summaryLines.push(`| ${title} | ${item.link} |`);
