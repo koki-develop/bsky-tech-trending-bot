@@ -7,7 +7,8 @@
   },
   "scripts": {
     "fmt": "biome check --apply .",
-    "bot": "ts-node src/tasks/bot.ts"
+    "bot": "ts-node src/tasks/bot.ts",
+    "test": "node --require ts-node/register --test \"src/**/*.test.ts\""
   },
   "devDependencies": {
     "@biomejs/biome": "1.5.3",
