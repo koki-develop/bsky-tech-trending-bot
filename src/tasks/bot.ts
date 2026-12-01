@@ -1,6 +1,5 @@
 import fs from "fs";
 import { AppBskyEmbedExternal } from "@atproto/api";
-import { OgObject } from "open-graph-scraper/dist/lib/types";
 import { feeds } from "../../feeds";
 import { login, post, uploadImage } from "../lib/bsky";
 import { existsItem, saveItem } from "../lib/db";
@@ -42,9 +41,9 @@ import { sleep } from "../lib/util";
 
       const ogp = await fetchOGP(item.link).catch((err) => {
         logger.warn("Failed to fetch OGP", err);
-        return {} as OgObject;
+        return undefined;
       });
-      const title = ogp.ogTitle ?? item.title;
+      const title = ogp?.ogTitle ?? item.title;
       if (title == null) {
         logger.warn("No title", item);
         continue;
@@ -54,12 +53,12 @@ import { sleep } from "../lib/util";
         $type: "app.bsky.embed.external",
         external: {
           title,
-          description: ogp.ogDescription ?? "",
+          description: ogp?.ogDescription ?? "",
           uri: item.link,
         },
       };
 
-      const imageUrl = ogp.ogImage?.at(0)?.url;
+      const imageUrl = ogp?.ogImage?.at(0)?.url;
       if (imageUrl != null) {
         await fetchImage(imageUrl)
           .then(async (image) => {
