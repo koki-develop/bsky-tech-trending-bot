@@ -164,22 +164,19 @@ describe("buildPostText", () => {
     });
   }
 
-  test("keeps the whole URL of a link in the title that the cut goes through", () => {
+  test("cuts a URL in the title like the rest of the title, without a link", () => {
     const post = buildPostText(
       `${"a".repeat(275)} https://example.com/x ${"b".repeat(10)}`,
       "https://zenn.dev/a",
     );
 
-    assert.equal(post.text, `${"a".repeat(275)} example.com/…\nzenn.dev/a`);
+    assert.equal(post.text, `${"a".repeat(275)} https://exam…\nzenn.dev/a`);
     assert.equal(graphemes(post.text), 300);
-    assert.deepEqual(facets(post), [
-      link("example.com/", "https://example.com/x"),
-      link("zenn.dev/a", "https://zenn.dev/a"),
-    ]);
+    assert.deepEqual(facets(post), [link("zenn.dev/a", "https://zenn.dev/a")]);
     assertValidRecord(post);
   });
 
-  test("drops a link in the title that is cut off entirely", () => {
+  test("cuts off a URL at the end of a long title", () => {
     const post = buildPostText(
       `${"a".repeat(290)} https://example.com/x`,
       "https://zenn.dev/a",
@@ -210,38 +207,24 @@ describe("buildPostText", () => {
     assertValidRecord(post);
   });
 
-  test("keeps the links after a domain written into Japanese text in place", () => {
-    const post = buildPostText(
-      "Socket.ioとPrisma で作る Fly.io デプロイ",
-      "https://zenn.dev/a",
-    );
+  // A title is someone else's words, so nothing in it becomes a link, a tag
+  // or a mention; the only link is the article's.
+  for (const title of [
+    "並列開発していたら http.ServeMux の二重登録で panic した話",
+    "Socket.ioとPrisma で作る Fly.io デプロイ",
+    "Socket.ioで作る #nodejs",
+    "Go で https://example.com/x を叩く",
+  ]) {
+    test(`leaves "${title}" in the title as text`, () => {
+      const post = buildPostText(title, "https://zenn.dev/a");
 
-    assert.equal(
-      post.text,
-      "Socket.ioとPrisma で作る Fly.io デプロイ\nzenn.dev/a",
-    );
-    assert.deepEqual(facets(post), [
-      link("Socket.ioとPrisma", "https://Socket.ioとPrisma"),
-      link("Fly.io", "https://Fly.io"),
-      link("zenn.dev/a", "https://zenn.dev/a"),
-    ]);
-    assertValidRecord(post);
-  });
-
-  test("keeps a hashtag after a domain written into Japanese text in place", () => {
-    const post = buildPostText("Socket.ioで作る #nodejs", "https://zenn.dev/a");
-
-    assert.equal(post.text, "Socket.ioで作る #nodejs\nzenn.dev/a");
-    assert.deepEqual(facets(post), [
-      link("Socket.ioで作る", "https://Socket.ioで作る"),
-      {
-        text: "#nodejs",
-        features: [{ $type: "app.bsky.richtext.facet#tag", tag: "nodejs" }],
-      },
-      link("zenn.dev/a", "https://zenn.dev/a"),
-    ]);
-    assertValidRecord(post);
-  });
+      assert.equal(post.text, `${title}\nzenn.dev/a`);
+      assert.deepEqual(facets(post), [
+        link("zenn.dev/a", "https://zenn.dev/a"),
+      ]);
+      assertValidRecord(post);
+    });
+  }
 
   for (const handle of ["@foo.bsky.social", "@foo.bar"]) {
     test(`leaves ${handle} in the title as text without a mention`, () => {

@@ -8,52 +8,43 @@ const segmenter = new Intl.Segmenter();
 
 export type PostText = { text: string; facets?: AppBskyRichtextFacet.Main[] };
 
-// Builds the text of a post: the title, a newline and the link. Links are
+// Builds the text of a post: the title, a newline and the link. The link is
 // shown shortened as the Bluesky app does, and the end of the title is cut
 // when the text would go over the limit.
 export const buildPostText = (title: string, link: string): PostText => {
-  const titleText = toRichText(title);
-  const linkText = toRichText(link);
+  // A title is someone else's words, so nothing in it becomes a link, a tag
+  // or a mention. Bluesky's detection would also read a word such as
+  // "http.ServeMux" as a link that Bluesky then refuses.
+  const titleText = new RichText({ text: title });
+  const linkText = toLinkText(link);
   truncateTitle(titleText, `\n${linkText.text}`);
 
   return join(titleText, linkText);
 };
 
-// The title and the link are read apart, so where one ends never has to be
-// found again in the text.
-const toRichText = (text: string) => {
-  const richText = new RichText({ text });
+// The link is read on its own, so where it starts never has to be found
+// again in the joined text.
+const toLinkText = (link: string) => {
+  const richText = new RichText({ text: link });
   richText.detectFacetsWithoutResolution();
-  removeMentions(richText);
   shortenLinks(richText);
   return richText;
 };
 
 const join = (title: RichText, link: RichText): PostText => {
   const offset = new UnicodeString(`${title.text}\n`).length;
-  const facets = [
-    ...(title.facets ?? []),
-    ...(link.facets ?? []).map((facet) => ({
-      ...facet,
-      index: {
-        byteStart: facet.index.byteStart + offset,
-        byteEnd: facet.index.byteEnd + offset,
-      },
-    })),
-  ];
+  const facets = (link.facets ?? []).map((facet) => ({
+    ...facet,
+    index: {
+      byteStart: facet.index.byteStart + offset,
+      byteEnd: facet.index.byteEnd + offset,
+    },
+  }));
 
   return {
     text: `${title.text}\n${link.text}`,
     facets: facets.length > 0 ? facets : undefined,
   };
-};
-
-// A title is someone else's words, so a handle in it stays plain text rather
-// than notifying that account.
-const removeMentions = (richText: RichText) => {
-  richText.facets = richText.facets?.filter(
-    (facet) => !facet.features.some(AppBskyRichtextFacet.isMention),
-  );
 };
 
 // Shows each link as the Bluesky app does (toShortUrl in bluesky-social/social-app),
@@ -93,7 +84,7 @@ const toShortUrl = (url: string) => {
 
 // Cuts the end of the title, on a grapheme boundary, so that the title with
 // an ellipsis in place of what was cut and the rest of the text after it fit
-// in the limit. Facets in the cut part go with it.
+// in the limit.
 const truncateTitle = (title: RichText, rest: string) => {
   if (countGraphemes(title.text + rest) <= MAX_GRAPHEMES) return;
 
